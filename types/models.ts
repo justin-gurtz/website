@@ -36,7 +36,10 @@ export type CurrentLocation = {
 
 // JSON payload types (from third-party APIs - keep original casing)
 export type StravaActivity = {
+  // Strava IDs can exceed Number.MAX_SAFE_INTEGER (from June 2027), so `id`
+  // may arrive rounded; use `id_str`. Older stored payloads lack `id_str`
   id: number;
+  id_str: string;
   type: string;
   name: string;
   start_date: string;
@@ -53,8 +56,8 @@ export type StravaActivity = {
 // of the payload stays on the server
 export type StravaRun = Pick<
   StravaActivity,
-  "id" | "distance" | "moving_time" | "map"
->;
+  "distance" | "moving_time" | "map"
+> & { id: string };
 
 export type DuolingoStreak = {
   startDate: string;

@@ -73,19 +73,23 @@ export const POST = async () => {
 
   // Strava returns newest-first; compare against the newest stored activity
   // to detect whether this sync actually brought anything new
+  // IDs are compared and written as strings (id_str): Strava IDs can exceed
+  // 2^53, where the numeric `id` gets rounded by JSON.parse
   const { data: newestRow } = await supabase
     .from("strava")
-    .select("id")
+    .select("id::text")
     .order("startDate", { ascending: false })
     .limit(1)
     .maybeSingle();
 
   const typedActivities = activities as StravaActivity[];
   const hasNewActivity =
-    typedActivities.length > 0 && typedActivities[0].id !== newestRow?.id;
+    typedActivities.length > 0 && typedActivities[0].id_str !== newestRow?.id;
 
   const data = map(typedActivities, (activity) => ({
-    id: activity.id,
+    // PostgREST casts the string to the bigint column without loss; the
+    // generated types call bigint a number, hence the cast
+    id: activity.id_str as unknown as number,
     type: activity.type,
     startDate: activity.start_date, // API returns snake_case, we use camelCase
     // Payload stored as-is, minus the exact start/end coordinates: Strava

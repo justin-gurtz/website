@@ -194,7 +194,8 @@ const getStrava = async (supabase: SupabaseClient): Promise<StravaRun[]> => {
 
   const { data, error } = await supabase
     .from("strava")
-    .select("payload")
+    // id as text: a bigint read as a JS number loses precision past 2^53
+    .select("id::text, payload")
     .filter("type", "eq", "Run")
     .filter("startDate", "gte", oneYearAgo.toISOString())
     .order("startDate", { ascending: true });
@@ -203,13 +204,16 @@ const getStrava = async (supabase: SupabaseClient): Promise<StravaRun[]> => {
     throw new Error(error.message);
   }
 
-  const activities = map(data, ({ payload }) => payload) as StravaActivity[];
+  const activities = map(data, ({ id, payload }) => ({
+    id,
+    activity: payload as StravaActivity,
+  }));
 
   // Only public runs, trimmed to the fields the map renders — the rest of the
   // payload must not reach the browser
   return activities
-    .filter((activity) => activity.visibility === "everyone")
-    .map(({ id, distance, moving_time, map: runMap }) => ({
+    .filter(({ activity }) => activity.visibility === "everyone")
+    .map(({ id, activity: { distance, moving_time, map: runMap } }) => ({
       id,
       distance,
       moving_time,
